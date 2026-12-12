@@ -10,8 +10,11 @@ This project has no clinically validated model or demonstrated clinical benefit.
 
 The existing Python/PyYAML configuration and local tracking foundation is retained.
 The original `respiratory_xray` namespace and CXR configurations remain available
-for compatibility; no CXR models or weights had been implemented. CT and CXR are
-separate tasks and never share weights automatically. All project content is English.
+for compatibility. CT and CXR are separate tasks with their own weights and
+evaluation contracts. All project content is English.
+
+The [CXR workflow](docs/CXR.md) covers local dataset preparation, frozen-policy
+evaluation, inference, model export and attribution on CPU.
 
 ## Implemented scope
 

@@ -9,7 +9,9 @@ from pulmoai.config import load_config
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PulmoAI CT nodule research pipeline")
+    from pulmoai.cxr.cli import add_commands
+
+    parser = argparse.ArgumentParser(description="PulmoAI CT and CXR research pipelines")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("validate-config", "prepare", "synthetic", "train"):
         command = commands.add_parser(name)
@@ -42,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     export = commands.add_parser("export")
     export.add_argument("--checkpoint", required=True)
     export.add_argument("--output", required=True)
+    add_commands(commands.add_parser("cxr", help="Chest radiograph research workflow"))
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config_dir, args.config) if hasattr(args, "config") else None
@@ -88,6 +91,10 @@ def main(argv: list[str] | None = None) -> int:
             from pulmoai.training.engine import export_model
 
             print(export_model(args.checkpoint, args.output))
-    except (ValueError, OSError, KeyError, ImportError, RuntimeError) as error:
+        elif args.command == "cxr":
+            from pulmoai.cxr.cli import run
+
+            run(args)
+    except (ValueError, OSError, KeyError, ImportError, RuntimeError, TypeError) as error:
         parser.exit(2, f"PulmoAI error: {error}\n")
     return 0

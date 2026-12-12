@@ -41,8 +41,9 @@ images were outside its proposed initial scope. The research question was how
 transfer learning, resolution and calibration affect discrimination across
 institutions within a nominal 4 GB GPU budget. It did not establish early
 detection, reduced mortality, diagnostic accuracy or a functioning triage device.
-No CXR model, harmonizer, dataset loader or demo has been implemented. The English
-[local backlog](issues/README.md) preserves this work for later independent use.
+The [CXR CPU workflow](CXR.md) implements preparation, evaluation, inference,
+attribution and reporting. The [local backlog](issues/README.md) tracks remaining
+experiments and evidence.
 
 ### Architecture literature and original decisions
 
