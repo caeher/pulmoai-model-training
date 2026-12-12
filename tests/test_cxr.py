@@ -388,6 +388,7 @@ def test_demo_uses_same_predictor_and_removes_upload(cohort, monkeypatch):
     # Windows asyncio creates a loopback socketpair when creating an event loop.
     monkeypatch.setattr(gradio.queueing, "safe_get_lock", asyncio.Lock)
     monkeypatch.setattr(gradio.utils, "safe_get_lock", asyncio.Lock)
+    monkeypatch.setattr(gradio.utils, "safe_get_stop_event", asyncio.Event)
     root, _ = cohort
     monkeypatch.setenv("GRADIO_TEMP_DIR", str(root / "demo"))
     bundle = _onnx_bundle(root)
