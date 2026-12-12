@@ -55,10 +55,16 @@ def prepare_luna(
     output: str | Path,
     config: ExperimentConfig,
     excluded: str | Path | None = None,
+    *,
+    external_dataset: str | None = None,
+    external_release: str | None = None,
 ) -> Path:
-    """Prepare already acquired LUNA16 MHD volumes; never downloads anything."""
+    """Prepare local MHD volumes for a development split or a locked external cohort."""
     if config.data.dataset != "luna16":
         raise ValueError("LUNA preparation requires data.dataset=luna16")
+    if external_dataset is not None or external_release is not None:
+        if not external_dataset or not external_release or external_dataset == config.data.dataset:
+            raise ValueError("Name the independent external dataset and release")
     files = sorted(Path(scans).rglob("*.mhd"))
     inventory = {p.stem: p for p in files}
     if not inventory or len(inventory) != len(files):
@@ -75,9 +81,12 @@ def prepare_luna(
     ignored = (
         _nodules(_rows(excluded), set(inventory)) if excluded else {uid: [] for uid in inventory}
     )
-    assignments = patient_splits(
-        mapping.values(), config.data.split_fractions, config.seeds.split_seed
-    )
+    if external_dataset:
+        assignments = dict.fromkeys(mapping.values(), "test")
+    else:
+        assignments = patient_splits(
+            mapping.values(), config.data.split_fractions, config.seeds.split_seed
+        )
     output = Path(output)
     if output.exists() and any(output.iterdir()):
         raise ValueError("Preparation output must be new or empty; use a new dataset version")
@@ -108,8 +117,8 @@ def prepare_luna(
         )
     manifest = {
         "schema_version": 1,
-        "dataset": config.data.dataset,
-        "dataset_version": config.data.version,
+        "dataset": external_dataset or config.data.dataset,
+        "dataset_version": external_release or config.data.version,
         "synthetic": False,
         "preprocessing_signature": config.preprocessing_signature(),
         "split_seed": config.seeds.split_seed,
@@ -122,23 +131,32 @@ def prepare_luna(
     }
     if excluded:
         manifest["source_hashes"]["excluded"] = sha256_file(excluded)
+    if external_dataset:
+        manifest["external_test_only"] = True
     target = output / "manifest.json"
     write_json(target, manifest)
-    load_manifest(target, config)
+    load_manifest(target, config, external=external_dataset is not None)
     return target
 
 
 def load_manifest(
-    path: str | Path, config: ExperimentConfig | None = None, verify_hashes: bool = True
+    path: str | Path,
+    config: ExperimentConfig | None = None,
+    verify_hashes: bool = True,
+    *,
+    external: bool = False,
 ) -> dict:
     path = Path(path)
     manifest = read_json(path)
     if manifest.get("schema_version") != 1 or not manifest.get("scans"):
         raise ValueError("Unsupported or empty CT manifest")
+    if bool(manifest.get("external_test_only")) != external:
+        raise ValueError("Manifest does not match the requested CT cohort type")
     if config and (
-        manifest["dataset"] != config.data.dataset
-        or manifest["dataset_version"] != config.data.version
-        or manifest["preprocessing_signature"] != config.preprocessing_signature()
+        manifest["preprocessing_signature"] != config.preprocessing_signature()
+        or not external
+        and (manifest["dataset"], manifest["dataset_version"])
+        != (config.data.dataset, config.data.version)
     ):
         raise ValueError("Manifest dataset/version/preprocessing differs from experiment")
     seen, groups, hashes = set(), {}, {}
@@ -176,6 +194,6 @@ def load_manifest(
             center, diameter = nodule["center_xyz_mm"], nodule["diameter_mm"]
             if len(center) != 3 or not np.isfinite([*center, diameter]).all() or diameter <= 0:
                 raise ValueError("Invalid nodule geometry")
-    if set(groups.values()) != set(SPLITS):
-        raise ValueError("Manifest must contain nonempty train, validation, and test splits")
+    if set(groups.values()) != ({"test"} if external else set(SPLITS)):
+        raise ValueError("Manifest does not contain the required CT splits")
     return manifest

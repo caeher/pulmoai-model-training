@@ -7,6 +7,7 @@ from pulmoai.config import config_from_dict
 from pulmoai.datasets.manifest import load_manifest, patient_splits, prepare_luna
 from pulmoai.datasets.patches import PatchDataset
 from pulmoai.datasets.synthetic import create_fixture
+from pulmoai.evaluation.runner import audit_external
 from pulmoai.preprocessing.volume import (
     Geometry,
     Volume,
@@ -16,6 +17,7 @@ from pulmoai.preprocessing.volume import (
     save_volume,
     voxel_digest,
 )
+from pulmoai.tracking import sha256_file
 from pulmoai.utils.io import read_json, write_json
 
 
@@ -130,6 +132,35 @@ def test_prepare_real_mhd_format_on_synthetic_pixels(tmp_path):
     assert manifest["scans"][0]["split"] == manifest["scans"][1]["split"]
     assert sum(len(s["nodules"]) for s in manifest["scans"]) == 1
     assert read_volume(path.parent / "volume_00000.npz").geometry.spacing_xyz == (1, 1, 1)
+    external = prepare_luna(
+        raw,
+        annotations,
+        patients,
+        tmp_path / "external",
+        config,
+        external_dataset="external-fixture",
+        external_release="v1",
+    )
+    with pytest.raises(ValueError, match="cohort type"):
+        load_manifest(external, config)
+    locked = load_manifest(external, config, external=True)
+    assert {scan["split"] for scan in locked["scans"]} == {"test"}
+    evidence = tmp_path / "external-audit.json"
+    write_json(
+        evidence,
+        {
+            "development_manifest_sha256": sha256_file(path),
+            "external_manifest_sha256": sha256_file(external),
+            "model_sha256": "fixture",
+            "access_reference": "fixture",
+            "reference_standard": "fixture",
+            "identity_review": "fixture",
+            "pretraining_review": "fixture",
+            "independent": True,
+        },
+    )
+    with pytest.raises(ValueError, match="series or decoded volume overlaps"):
+        audit_external(path, external, locked, evidence, sha256_file(path), "fixture")
 
 
 def test_duplicate_voxels_rejected_even_with_different_container_metadata(tmp_path):
@@ -141,8 +172,6 @@ def test_duplicate_voxels_rejected_even_with_different_container_metadata(tmp_pa
     volume.geometry = Geometry(volume.geometry.shape_zyx, origin_xyz=(100, 100, 100))
     target = path.parent / other["volume"]
     save_volume(target, volume)
-    from pulmoai.tracking import sha256_file
-
     other.update(
         {
             "sha256": sha256_file(target),

@@ -24,17 +24,22 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--annotations", required=True)
             command.add_argument("--patients", required=True)
             command.add_argument("--excluded")
+            command.add_argument("--external-dataset")
+            command.add_argument("--external-release")
         if name == "train":
             command.add_argument("--manifest", required=True)
             command.add_argument("--resume")
     validate = commands.add_parser("validate-data")
     validate.add_argument("--manifest", required=True)
+    validate.add_argument("--external", action="store_true")
     evaluate = commands.add_parser("evaluate")
     evaluate.add_argument("--checkpoint", required=True)
     evaluate.add_argument("--manifest", required=True)
     evaluate.add_argument("--split", choices=("validation", "test"), default="test")
     evaluate.add_argument("--output", required=True)
     evaluate.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    evaluate.add_argument("--development-manifest")
+    evaluate.add_argument("--external-audit")
     infer = commands.add_parser("infer")
     infer.add_argument("--checkpoint", required=True)
     infer.add_argument("--image", required=True)
@@ -55,13 +60,20 @@ def main(argv: list[str] | None = None) -> int:
 
             print(
                 prepare_luna(
-                    args.scans, args.annotations, args.patients, args.output, config, args.excluded
+                    args.scans,
+                    args.annotations,
+                    args.patients,
+                    args.output,
+                    config,
+                    args.excluded,
+                    external_dataset=args.external_dataset,
+                    external_release=args.external_release,
                 )
             )
         elif args.command == "validate-data":
             from pulmoai.datasets.manifest import load_manifest
 
-            manifest = load_manifest(args.manifest)
+            manifest = load_manifest(args.manifest, external=args.external)
             print(f"Validated {len(manifest['scans'])} scans with patient-disjoint splits")
         elif args.command == "synthetic":
             from pulmoai.datasets.synthetic import create_fixture
@@ -74,7 +86,15 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "evaluate":
             from pulmoai.evaluation.runner import evaluate
 
-            metrics = evaluate(args.checkpoint, args.manifest, args.output, args.split, args.device)
+            metrics = evaluate(
+                args.checkpoint,
+                args.manifest,
+                args.output,
+                args.split,
+                args.device,
+                development_manifest=args.development_manifest,
+                external_audit=args.external_audit,
+            )
             print(json.dumps({k: metrics[k] for k in ("split", "synthetic", "cpm", "protocol")}))
         elif args.command == "infer":
             from pulmoai.inference.detector import Detector

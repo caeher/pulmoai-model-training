@@ -10,7 +10,53 @@ from pulmoai.evaluation.metrics import bootstrap_cpm, detection_metrics
 from pulmoai.inference.detector import Detector, candidates, predict_heatmap
 from pulmoai.preprocessing.volume import Geometry, read_volume
 from pulmoai.tracking import environment_info, sha256_file
-from pulmoai.utils.io import write_json
+from pulmoai.utils.io import read_json, write_json
+
+
+def audit_external(
+    development_path: str | Path,
+    manifest_path: Path,
+    manifest: dict,
+    audit_path: str | Path,
+    training_hash: str,
+    model_hash: str,
+) -> None:
+    evidence = read_json(audit_path)
+    if (
+        sha256_file(development_path) != training_hash
+        or evidence["development_manifest_sha256"] != training_hash
+        or evidence["external_manifest_sha256"] != sha256_file(manifest_path)
+        or evidence["model_sha256"] != model_hash
+    ):
+        raise ValueError("External CT audit is not bound to the training manifest and model")
+    for field in (
+        "access_reference",
+        "reference_standard",
+        "identity_review",
+        "pretraining_review",
+    ):
+        if not isinstance(evidence.get(field), str) or not evidence[field].strip():
+            raise ValueError(f"Missing external CT audit field {field}")
+    if evidence["independent"] is not True:
+        raise ValueError("External CT requires reviewed dataset independence")
+    development = load_manifest(development_path)
+    if manifest["dataset"] == development["dataset"]:
+        raise ValueError("Choose an independent CT source")
+    development_scans, external_scans = development["scans"], manifest["scans"]
+    for key in ("seriesuid", "voxel_sha256"):
+        if {scan[key] for scan in development_scans} & {scan[key] for scan in external_scans}:
+            raise ValueError("CT series or decoded volume overlaps across cohorts")
+    parties = []
+    for field, scans in (
+        ("development_patients", development_scans),
+        ("external_patients", external_scans),
+    ):
+        identities = evidence[field]
+        if any(not identities.get(scan["patient_id"]) for scan in scans):
+            raise ValueError("Canonical patient mapping must cover every CT scan")
+        parties.append({identities[scan["patient_id"]] for scan in scans})
+    if parties[0] & parties[1]:
+        raise ValueError("CT patient overlaps across cohorts")
 
 
 def evaluate(
@@ -19,14 +65,29 @@ def evaluate(
     output: str | Path,
     split: str = "test",
     device: str = "auto",
+    *,
+    development_manifest: str | Path | None = None,
+    external_audit: str | Path | None = None,
 ) -> dict:
     if split not in {"validation", "test"}:
         raise ValueError("Evaluation accepts only validation or independent test scans")
     detector = Detector.from_checkpoint(checkpoint, device)
     manifest_path, output = Path(manifest_path), Path(output)
-    manifest = load_manifest(manifest_path, detector.config)
+    external = bool(development_manifest or external_audit)
+    if external and (not development_manifest or not external_audit or split != "test"):
+        raise ValueError("External CT evaluation requires both audit inputs and the test split")
+    manifest = load_manifest(manifest_path, detector.config, external=external)
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    if state["manifest_sha256"] != sha256_file(manifest_path):
+    if external:
+        audit_external(
+            development_manifest,
+            manifest_path,
+            manifest,
+            external_audit,
+            state["manifest_sha256"],
+            detector.model_hash,
+        )
+    elif state["manifest_sha256"] != sha256_file(manifest_path):
         raise ValueError("Use the frozen training manifest for this internal holdout evaluation")
     scans = [s for s in manifest["scans"] if s["split"] == split]
     predictions = {}
@@ -60,6 +121,9 @@ def evaluate(
             "research_only": True,
         }
     )
+    if external:
+        metrics["cohort_scope"] = "independent_external"
+        metrics["external_audit_sha256"] = sha256_file(external_audit)
     output.mkdir(parents=True, exist_ok=True)
     write_json(output / "metrics.json", metrics)
     # Per-scan results are private local outputs, not aggregate tracker artifacts.

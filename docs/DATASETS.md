@@ -99,6 +99,22 @@ The internal NPZ format contains `hu` (float32 ZYX), `units="HU"`, `origin_xyz`,
 It is used for local caches and synthetic tests, not as a generic interchange
 format for unverified clinical data. No NIfTI/DICOM adapter is claimed.
 
+## Independent CT holdout
+
+For a separately acquired, compatible MHD cohort, add `--external-dataset NAME`
+and `--external-release RELEASE` to `pulmoai prepare`. This produces a test-only
+manifest with the training preprocessing signature. Check it with
+`pulmoai validate-data --external`. The test-only manifest is rejected by the
+training loader.
+
+To evaluate it, pass `--development-manifest` (the checkpoint's training
+manifest) and `--external-audit` to `pulmoai evaluate --split test`. The private
+audit JSON records `development_manifest_sha256`, `external_manifest_sha256`,
+`model_sha256`, `access_reference`, `reference_standard`, `identity_review`,
+`pretraining_review`, `independent: true`, and `development_patients` and
+`external_patients` (local patient ID to verified canonical ID). Evaluation
+checks series IDs, decoded image hashes and canonical patient overlap.
+
 Budget storage for both the downloaded volumes and float32 resampled caches.
 Preparation processes one volume at a time, but resampling and dense inference
 still require RAM proportional to a complete scan. Compressed caches are decoded
