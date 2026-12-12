@@ -2,11 +2,12 @@
 
 **Historical milestone:** M6
 
-**Status:** CT CLI, JSON and PNG inspection implemented; CXR CLI and Gradio remain pending.
+**Status:** The CXR CLI and local Gradio demo share the tested CPU predictor.
 
 ## Description
 
-The new CT CLI works independently of the historical CXR demo proposal.
+The [CXR inference workflow](../CXR.md#model-bundles-and-a-frozen-scoring-policy)
+supports hash-checked ONNX artifacts, a frozen policy, and a local-only demo.
 
 ## Tasks
 

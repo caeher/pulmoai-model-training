@@ -2,9 +2,10 @@
 
 The preferred offline interface is `python -m pulmoai --help` (or `pulmoai`).
 `prepare_data.py` delegates to `pulmoai prepare` for previously acquired LUNA16
-files. `acquire_data.py` remains an explicitly nonfunctional acquisition guard:
-it never downloads data, even after network opt-in. Importing code never runs a
-script or loads credentials.
+files. `acquire_data.py` delegates to `pulmoai cxr acquire` for an authorized
+local acquisition plan. It defaults to a dry run. See the
+[CXR acquisition workflow](../docs/CXR.md#acquisition-labels-and-patient-splits)
+for the plan format, asset selection and network opt-in.
 
 `smoke_cuda.py` preserves the existing synthetic CUDA matmul, convolution and
 autocast diagnostic. It fails clearly if CUDA is unavailable. It does not train a

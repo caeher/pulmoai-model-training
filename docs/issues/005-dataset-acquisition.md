@@ -2,11 +2,12 @@
 
 **Historical milestone:** M1
 
-**Status:** Pending; acquisition placeholder always exits without downloading.
+**Status:** Selective HTTPS acquisition implemented. Provider plans and access reviews remain pending.
 
 ## Description
 
-No dataset downloader is implemented. Manual authorized acquisition remains the current route.
+The [acquisition workflow](../CXR.md#acquisition-labels-and-patient-splits) supports
+reviewed direct HTTPS links and locally acquired files.
 
 ## Tasks
 

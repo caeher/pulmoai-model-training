@@ -1,4 +1,4 @@
-# Preserved CXR configuration only. No CXR training/model implementation exists.
+# Preserved historical CXR configuration. See docs/CXR.md for the current workflow.
 schema_version: 1
 defaults:
   - data: nih_baseline

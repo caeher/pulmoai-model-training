@@ -2,7 +2,7 @@
 
 **Historical milestone:** M4
 
-**Status:** CXR work pending; CT internal evaluator implemented and synthetically tested.
+**Status:** CXR evaluator implemented and tested on synthetic CPU fixtures.
 
 ## Description
 

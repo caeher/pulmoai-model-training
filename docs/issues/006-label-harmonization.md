@@ -2,11 +2,12 @@
 
 **Historical milestone:** M1
 
-**Status:** CXR work pending; CT uses a separate nodule center/diameter contract.
+**Status:** Implemented and tested on CPU.
 
 ## Description
 
-Historical proposed taxonomy has nine findings; the retained example config has eight. No harmonizer exists.
+The [current CXR workflow](../CXR.md) defines nine findings with versioned source
+mapping, four label states and a masked loss. The legacy example config has eight findings.
 
 ## Tasks
 
